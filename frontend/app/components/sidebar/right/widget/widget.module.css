@@ -1,0 +1,120 @@
+.widget{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    background-color: #1A1A1A;
+    border-radius: 20px;
+    position: relative; /* Added for relative positioning of notifications panel */
+}
+.notifications{
+    color: white;
+    background-color: #313131;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    height: 40px;
+    width: 40px;
+    transition: all 0.2s ease-in-out;
+    position: relative;
+    cursor: pointer;
+}
+.notificationBadge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    background-color: #ff4d4f;
+    color: white;
+    font-size: 10px;
+    font-weight: bold;
+    height: 16px;
+    min-width: 16px;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    border: 2px solid #1A1A1A;
+}
+.userAvatar,.avatarImage{
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+.userAvatar{
+    position: relative;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+}
+.userAvatar:hover{
+    scale: 1.1;
+}
+.onlineIndicator{
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #F3FFAB;
+    border: 2px solid #1A1A1A;
+}
+.notifications:hover {
+    color: #F3FFAB;
+    scale: 1.07;
+    background-color: #F3FFAB33;
+}
+.notificationsPanel{
+    position: absolute;
+    right: 0;
+    top: 60px; /* Adjusted top position */
+    width: 300px;
+    max-height: 400px;
+    overflow-y: auto;
+    background-color: #1A1A1A;
+    border: 1px solid #313131;
+    border-radius: 20px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 100; /* Increased z-index */
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5); /* Added shadow */
+}
+.notificationItem{
+    background-color: #232323;
+    padding: 10px;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: white;
+}
+.notificationTitle{
+    font-weight: bold;
+    color: #F3FFAB;
+}
+.notificationMessage{
+    color: #ccc;
+    font-size: 0.9rem;
+}
+
+@media (max-width: 1200px) {
+    .widget {
+        flex-direction: column-reverse; /* Put bell on top? or bottom? usually bell top. */
+        /* flex-direction: column puts first item (bell) on top. */
+        flex-direction: column;
+        width: 100%;
+        padding: 10px 0;
+        gap: 16px;
+        background-color: transparent;
+    }
+    
+    .notificationsPanel {
+        top: 0;
+        right: 70px; /* Pop to left */
+    }
+}

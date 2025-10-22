@@ -1,0 +1,23 @@
+.postsFeed {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 24px 0;
+  color: white;
+  width: 100%;
+}
+
+.postsFeedContainer {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 30px;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .postsFeedContainer {
+    gap: 20px;
+  }
+}

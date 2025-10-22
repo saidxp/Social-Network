@@ -1,0 +1,111 @@
+.containerWrapper {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.searchIconWrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: #313131;
+    cursor: pointer;
+    color: white;
+    transition: all 0.2s ease;
+}
+
+.searchIconWrapper:hover {
+    background-color: #F3FFAB33;
+    color: #F3FFAB;
+    transform: scale(1.1);
+}
+
+.expandedPanel {
+    position: absolute;
+    top: 0;
+    right: 60px; /* Opens to the left of the sidebar */
+    width: 300px;
+    background-color: #1A1A1A;
+    border: 1px solid #333;
+    border-radius: 20px;
+    padding: 20px;
+    z-index: 1000;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.searchInput{
+    width: 100%;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid #333;
+    background-color: #232323;
+    color: white;
+    outline: none;
+    transition: border-color 0.2s;
+}
+.searchInput:focus{
+    border-color: #F3FFAB;
+}
+.noResults{
+    color: #888;
+    font-size: 0.9rem;
+    text-align: center;
+    width: 100%;
+    padding: 10px;
+}
+.left{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+.FriendsSuggestion{
+    width: 100%;
+}
+.profileButton{
+    background-color: #F3FFAB30;
+    border: none;
+    border-radius: 16px;
+    padding: 6px 12px;
+    color: #F3FFAB;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+    font-size: 0.9rem;
+}
+.profileButton:hover{
+    background-color: #F3FFAB;
+    color: black;
+}
+.container{
+    display: flex;
+    flex-direction: row;
+    gap: 16px;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.data{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    gap: 16px;
+}
+
+.left img{
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+}
