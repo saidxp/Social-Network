@@ -1,0 +1,15 @@
+.main {
+    width: 100svw;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 30px;
+    min-height: 100vh;
+    margin: 0 auto;
+}
+@media (max-width: 1200px) {
+    .main >:nth-child(2) {
+       margin-right: 80px;
+    }
+}
