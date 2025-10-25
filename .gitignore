@@ -1,0 +1,9 @@
+# deps
+node_modules/
+
+# Next.js build
+.next/
+social.db
+# local db
+forum.db 
+social-network.db
