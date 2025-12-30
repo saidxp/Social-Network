@@ -3,8 +3,10 @@ FROM golang:1.24-alpine AS builder
 WORKDIR /app
 
 # Install build dependencies
-# sqlite3 requires gcc and musl-dev
-RUN apk add --no-cache gcc musl-dev
+RUN echo "https://dl-cdn.alpinelinux.org/alpine/latest-stable/main" > /etc/apk/repositories \
+    && echo "https://dl-cdn.alpinelinux.org/alpine/latest-stable/community" >> /etc/apk/repositories \
+    && apk update \
+    && apk add --no-cache build-base
 
 # Copy the entire backend source code
 # We copy everything because of go.work dependency
