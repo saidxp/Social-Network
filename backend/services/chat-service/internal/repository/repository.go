@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	ChatClients = make(map[int]map[string]*websocket.Conn)
+	ChatClients = make(map[int]map[string][]*websocket.Conn)
 	ChatMutex   sync.Mutex
 
 	SELECT_CAN_USERS_CHAT = `
@@ -73,19 +73,21 @@ func AddChatClient(userID int, sessionID string, conn *websocket.Conn) {
 	ChatMutex.Lock()
 	defer ChatMutex.Unlock()
 	if _, ok := ChatClients[userID]; !ok {
-		ChatClients[userID] = make(map[string]*websocket.Conn)
+		ChatClients[userID] = make(map[string][]*websocket.Conn)
 	}
-	ChatClients[userID][sessionID] = conn
+	ChatClients[userID][sessionID] = append(ChatClients[userID][sessionID], conn)
 }
 
 func RemoveChatClient(userID int, sessionID string, conn *websocket.Conn) {
 	ChatMutex.Lock()
 	defer ChatMutex.Unlock()
 	if sessions, ok := ChatClients[userID]; ok {
-		if currentConn, ok := sessions[sessionID]; ok {
-			if currentConn == conn {
-				currentConn.Close()
-				delete(sessions, sessionID)
+		if currentConns, ok := sessions[sessionID]; ok {
+			for i, currentConn := range currentConns {
+				if currentConn == conn {
+					currentConns[i].Close()
+					currentConns = append(currentConns[:i], currentConns[i+1:]...)
+				}
 			}
 		}
 		if len(sessions) == 0 {
@@ -99,8 +101,8 @@ func GetChatClients(userID int) []*websocket.Conn {
 	defer ChatMutex.Unlock()
 	var conns []*websocket.Conn
 	if sessions, ok := ChatClients[userID]; ok {
-		for _, conn := range sessions {
-			conns = append(conns, conn)
+		for _, currentConns := range sessions {
+			conns = append(conns, currentConns...)
 		}
 	}
 	return conns

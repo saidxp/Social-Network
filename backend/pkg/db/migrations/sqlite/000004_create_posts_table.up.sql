@@ -7,7 +7,9 @@ CREATE TABLE IF NOT EXISTS posts (
     privacy INTEGER DEFAULT 0, -- 0: Public, 1: Almost Private, 2: Private
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    group_id INTEGER DEFAULT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS post_viewers (

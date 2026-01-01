@@ -9,6 +9,7 @@ type PostMeta struct {
 	ID      int
 	UserID  int
 	Privacy int
+	GroupID *int
 }
 
 type GroupPostMeta struct {
@@ -20,27 +21,56 @@ type UserMeta struct {
 	IsPrivate int
 }
 
-
 func GetPostByImage(path string) (*PostMeta, error) {
 	var p PostMeta
-	err := database.DB.QueryRow("SELECT id, user_id, privacy FROM posts WHERE image_path = ?", path).Scan(&p.ID, &p.UserID, &p.Privacy)
+	var groupID sql.NullInt64
+	err := database.DB.QueryRow("SELECT id, user_id, privacy, group_id FROM posts WHERE image_path = ?", path).Scan(&p.ID, &p.UserID, &p.Privacy, &groupID)
 	if err != nil {
 		return nil, err
+	}
+	if groupID.Valid {
+		id := int(groupID.Int64)
+		p.GroupID = &id
 	}
 	return &p, nil
 }
 
-
 func GetGroupPostByImage(path string) (*GroupPostMeta, error) {
 	var gp GroupPostMeta
-	
-	err := database.DB.QueryRow("SELECT group_id FROM group_posts WHERE image = ?", path).Scan(&gp.GroupID)
+
+	err := database.DB.QueryRow("SELECT group_id FROM posts WHERE image_path = ? AND group_id IS NOT NULL", path).Scan(&gp.GroupID)
 	if err != nil {
 		return nil, err
 	}
 	return &gp, nil
 }
 
+type CommentMeta struct {
+	PostID int
+}
+
+func GetCommentByImage(path string) (*CommentMeta, error) {
+	var cm CommentMeta
+	err := database.DB.QueryRow("SELECT post_id FROM comments WHERE image_url = ?", path).Scan(&cm.PostID)
+	if err != nil {
+		return nil, err
+	}
+	return &cm, nil
+}
+
+func GetPostByID(id int) (*PostMeta, error) {
+	var p PostMeta
+	var groupID sql.NullInt64
+	err := database.DB.QueryRow("SELECT id, user_id, privacy, group_id FROM posts WHERE id = ?", id).Scan(&p.ID, &p.UserID, &p.Privacy, &groupID)
+	if err != nil {
+		return nil, err
+	}
+	if groupID.Valid {
+		id := int(groupID.Int64)
+		p.GroupID = &id
+	}
+	return &p, nil
+}
 
 func GetUserByAvatar(path string) (*UserMeta, error) {
 	var u UserMeta
@@ -50,7 +80,6 @@ func GetUserByAvatar(path string) (*UserMeta, error) {
 	}
 	return &u, nil
 }
-
 
 func IsPostViewer(postID, userID int) (bool, error) {
 	var exists int
@@ -64,10 +93,9 @@ func IsPostViewer(postID, userID int) (bool, error) {
 	return true, nil
 }
 
-
 func IsGroupMember(groupID, userID int) (bool, error) {
 	var exists int
-	
+
 	err := database.DB.QueryRow("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ? AND status = 'member'", groupID, userID).Scan(&exists)
 	if err == sql.ErrNoRows {
 		return false, nil

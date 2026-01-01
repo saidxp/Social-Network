@@ -8,12 +8,12 @@ import (
 )
 
 var (
-	INSERT_NEW_POST    = `INSERT INTO posts (user_id, title, content, image_path, privacy) VALUES (?, ?, ?, ?, ?)`
+	INSERT_NEW_POST    = `INSERT INTO posts (user_id, title, content, image_path, privacy, group_id) VALUES (?, ?, ?, ?, ?, ?)`
 	INSERT_POST_VIEWER = `INSERT INTO post_viewers (post_id, user_id) VALUES (?, ?)`
 	INSERT_NEW_COMMENT = `INSERT INTO comments (user_id, post_id, content, image_url) VALUES (?, ?, ?, ?)`
 	SELECT_POST_BY_ID  = `
         SELECT p.id, p.user_id, u.username, u.first_name || ' ' || u.last_name AS full_name,
-               p.title, p.content, image_path, p.created_at, p.updated_at, p.privacy
+               p.title, p.content, image_path, p.created_at, p.updated_at, p.privacy, p.group_id
         FROM posts p
         JOIN users u ON p.user_id = u.id
         WHERE p.id = ?
@@ -24,7 +24,7 @@ var (
                (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id AND r.reaction_type='like') AS likes_count,
                (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id AND r.reaction_type='dislike') AS dislikes_count,
                (SELECT reaction_type FROM reactions r WHERE r.post_id = p.id AND r.user_id = ?) AS user_reaction,
-               p.privacy
+               p.privacy, p.group_id
         FROM posts p
         JOIN users u ON p.user_id = u.id
         WHERE p.id = ?
@@ -35,7 +35,7 @@ var (
                (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id AND r.reaction_type='like') AS likes_count,
                (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id AND r.reaction_type='dislike') AS dislikes_count,
                (SELECT reaction_type FROM reactions r WHERE r.post_id = p.id AND r.user_id = ?) AS user_reaction,
-               p.privacy
+               p.privacy, p.group_id
         FROM posts p
         JOIN users u ON p.user_id = u.id
         LEFT JOIN followers f ON f.followed_id = p.user_id AND f.follower_id = ? AND f.status = 'accepted'
@@ -46,6 +46,7 @@ var (
            OR (p.privacy = 1 AND f.id IS NOT NULL) 
            OR (p.privacy = 2 AND pv.id IS NOT NULL))
            AND (? = 0 OR p.id < ?)
+           AND p.group_id IS NULL
         ORDER BY p.created_at DESC
         LIMIT ?
     `
@@ -55,7 +56,7 @@ var (
                (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id AND r.reaction_type='like') AS likes_count,
                (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id AND r.reaction_type='dislike') AS dislikes_count,
                (SELECT reaction_type FROM reactions r WHERE r.post_id = p.id AND r.user_id = ?) AS user_reaction,
-               p.privacy
+               p.privacy, p.group_id
         FROM posts p
         JOIN users u ON p.user_id = u.id
         LEFT JOIN followers f ON f.followed_id = p.user_id AND f.follower_id = ? AND f.status = 'accepted'
@@ -68,6 +69,7 @@ var (
              OR (p.privacy = 2 AND pv.id IS NOT NULL)
           )
           AND (? = 0 OR p.id < ?)
+          AND p.group_id IS NULL
         ORDER BY p.created_at DESC
         LIMIT ?
     `
@@ -90,13 +92,13 @@ var (
 	COUNT_DISLIKES  = "SELECT COUNT(*) FROM reactions WHERE post_id = ? AND reaction_type = 'dislike'"
 )
 
-func AddNewPost(userId int, title string, content string, image string, privacy int, allowedUsers []string) (int, error) {
+func AddNewPost(userId int, title string, content string, image string, privacy int, allowedUsers []string, groupId *int) (int, error) {
 	tx, err := database.DB.Begin()
 	if err != nil {
 		return -1, err
 	}
 
-	res, err := tx.Exec(INSERT_NEW_POST, userId, title, content, image, privacy)
+	res, err := tx.Exec(INSERT_NEW_POST, userId, title, content, image, privacy, groupId)
 	if err != nil {
 		tx.Rollback()
 		return -1, err
@@ -137,10 +139,15 @@ func AddNewPost(userId int, title string, content string, image string, privacy 
 func GetAddedPost(id int) (*models.Posts, error) {
 	row := database.DB.QueryRow(SELECT_POST_BY_ID, id)
 	var post models.Posts
+	var groupID sql.NullInt64
 	err := row.Scan(&post.ID, &post.UserID, &post.UserName, &post.FullName,
-		&post.Title, &post.Content, &post.ImagePath, &post.CreatedAt, &post.UpdatedAt, &post.Privacy)
+		&post.Title, &post.Content, &post.ImagePath, &post.CreatedAt, &post.UpdatedAt, &post.Privacy, &groupID)
 	if err != nil {
 		return nil, err
+	}
+	if groupID.Valid {
+		id := int(groupID.Int64)
+		post.GroupID = &id
 	}
 	return &post, nil
 }
@@ -148,11 +155,12 @@ func GetAddedPost(id int) (*models.Posts, error) {
 func GetPostDetails(postID, viewerID int) (*models.Posts, error) {
 	var p models.Posts
 	var userReaction sql.NullString
+	var groupID sql.NullInt64
 
 	err := database.DB.QueryRow(SELECT_POST_DETAILS, viewerID, postID).Scan(
 		&p.ID, &p.UserID, &p.UserName, &p.FullName,
 		&p.Title, &p.Content, &p.ImagePath, &p.CreatedAt, &p.UpdatedAt,
-		&p.LikesCount, &p.DislikesCount, &userReaction, &p.Privacy,
+		&p.LikesCount, &p.DislikesCount, &userReaction, &p.Privacy, &groupID,
 	)
 	if err != nil {
 		return nil, err
@@ -161,6 +169,10 @@ func GetPostDetails(postID, viewerID int) (*models.Posts, error) {
 		p.UserReaction = &userReaction.String
 	} else {
 		p.UserReaction = nil
+	}
+	if groupID.Valid {
+		id := int(groupID.Int64)
+		p.GroupID = &id
 	}
 	return &p, nil
 }
@@ -175,11 +187,12 @@ func GetAllPosts(viewerID, limit, cursor int) ([]models.Posts, error) {
 	for rows.Next() {
 		var p models.Posts
 		var userReaction sql.NullString
+		var groupID sql.NullInt64
 
 		if err := rows.Scan(
 			&p.ID, &p.UserID, &p.UserName, &p.FullName,
 			&p.Title, &p.Content, &p.ImagePath, &p.CreatedAt, &p.UpdatedAt,
-			&p.LikesCount, &p.DislikesCount, &userReaction, &p.Privacy,
+			&p.LikesCount, &p.DislikesCount, &userReaction, &p.Privacy, &groupID,
 		); err != nil {
 			return nil, err
 		}
@@ -187,6 +200,10 @@ func GetAllPosts(viewerID, limit, cursor int) ([]models.Posts, error) {
 			p.UserReaction = &userReaction.String
 		} else {
 			p.UserReaction = nil
+		}
+		if groupID.Valid {
+			id := int(groupID.Int64)
+			p.GroupID = &id
 		}
 
 		posts = append(posts, p)
@@ -209,11 +226,12 @@ func GetUserPosts(targetUserID, viewerID, limit, cursor int) ([]models.Posts, er
 		var p models.Posts
 		var userReaction sql.NullString
 		var imagePath sql.NullString
+		var groupID sql.NullInt64
 
 		if err := rows.Scan(
 			&p.ID, &p.UserID, &p.UserName, &p.FullName,
 			&p.Title, &p.Content, &imagePath, &p.CreatedAt, &p.UpdatedAt,
-			&p.LikesCount, &p.DislikesCount, &userReaction, &p.Privacy,
+			&p.LikesCount, &p.DislikesCount, &userReaction, &p.Privacy, &groupID,
 		); err != nil {
 			return nil, err
 		}
@@ -223,6 +241,10 @@ func GetUserPosts(targetUserID, viewerID, limit, cursor int) ([]models.Posts, er
 		}
 		if imagePath.Valid {
 			p.ImagePath = &imagePath.String
+		}
+		if groupID.Valid {
+			id := int(groupID.Int64)
+			p.GroupID = &id
 		}
 
 		posts = append(posts, p)

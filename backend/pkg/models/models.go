@@ -35,6 +35,7 @@ type Posts struct {
 	DislikesCount int     `json:"dislikes_count"`
 	UserReaction  *string `json:"userReaction"`
 	Privacy       int     `json:"privacy"`
+	GroupID       *int    `json:"group_id,omitempty"`
 }
 
 type Sugg struct {

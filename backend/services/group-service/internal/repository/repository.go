@@ -27,20 +27,20 @@ var (
 		WHERE gm.group_id = ? AND gm.status = 'member'
 	`
 	INSERT_GROUP_POST = `
-		INSERT INTO group_posts (title, content, image, creator_id, group_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)`
+		INSERT INTO posts (title, content, image_path, user_id, group_id, created_at, privacy)
+		VALUES (?, ?, ?, ?, ?, ?, 0)`
 	SELECT_GROUP_POST_BY_ID = `
-		SELECT gp.id, gp.group_id, gp.creator_id, gp.title, gp.content, gp.image, gp.created_at, gp.created_at,
+		SELECT gp.id, gp.group_id, gp.user_id, gp.title, gp.content, gp.image_path, gp.created_at, gp.updated_at,
 		       u.username, u.first_name || ' ' || u.last_name, COALESCE(u.avatar, '')
-		FROM group_posts gp
-		JOIN users u ON gp.creator_id = u.id
+		FROM posts gp
+		JOIN users u ON gp.user_id = u.id
 		WHERE gp.id = ?
 	`
 	SELECT_GROUP_POSTS = `
-		SELECT gp.id, gp.group_id, gp.creator_id, gp.title, gp.content, gp.image, gp.created_at, gp.created_at,
+		SELECT gp.id, gp.group_id, gp.user_id, gp.title, gp.content, gp.image_path, gp.created_at, gp.updated_at,
 		       u.username, u.first_name || ' ' || u.last_name, COALESCE(u.avatar, '')
-		FROM group_posts gp
-		JOIN users u ON gp.creator_id = u.id
+		FROM posts gp
+		JOIN users u ON gp.user_id = u.id
 		WHERE gp.group_id = ?
 		  AND (? = 0 OR gp.id < ?)
 		ORDER BY gp.created_at DESC
@@ -252,10 +252,14 @@ func InsertGroupPost(groupID, creatorID int, title, content, image string) (int6
 func GetGroupPostByID(postID int) (*GroupPost, error) {
 	var p GroupPost
 	var createdAt, updatedAt time.Time
-	err := database.DB.QueryRow(SELECT_GROUP_POST_BY_ID, postID).Scan(&p.ID, &p.GroupID, &p.CreatorID, &p.Title, &p.Content, &p.Image, &createdAt, &updatedAt, &p.UserName, &p.FullName, &p.Avatar)
+	var image sql.NullString
+	err := database.DB.QueryRow(SELECT_GROUP_POST_BY_ID, postID).Scan(&p.ID, &p.GroupID, &p.CreatorID, &p.Title, &p.Content, &image, &createdAt, &updatedAt, &p.UserName, &p.FullName, &p.Avatar)
 
 	if err != nil {
 		return nil, err
+	}
+	if image.Valid {
+		p.Image = image.String
 	}
 	p.CreatedAt = createdAt.Format(time.RFC3339)
 	p.UpdatedAt = updatedAt.Format(time.RFC3339)
@@ -273,8 +277,12 @@ func GetGroupPosts(groupID, limit, cursor int) ([]GroupPost, error) {
 	for rows.Next() {
 		var p GroupPost
 		var createdAt, updatedAt time.Time
-		if err := rows.Scan(&p.ID, &p.GroupID, &p.CreatorID, &p.Title, &p.Content, &p.Image, &createdAt, &updatedAt, &p.UserName, &p.FullName, &p.Avatar); err != nil {
+		var image sql.NullString
+		if err := rows.Scan(&p.ID, &p.GroupID, &p.CreatorID, &p.Title, &p.Content, &image, &createdAt, &updatedAt, &p.UserName, &p.FullName, &p.Avatar); err != nil {
 			continue
+		}
+		if image.Valid {
+			p.Image = image.String
 		}
 		p.CreatedAt = createdAt.Format(time.RFC3339)
 		p.UpdatedAt = updatedAt.Format(time.RFC3339)

@@ -28,7 +28,7 @@ func CreatePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := r.ParseMultipartForm(10 << 20) 
+	err := r.ParseMultipartForm(10 << 20)
 	if err != nil {
 		http.Error(w, "Error parsing form", http.StatusBadRequest)
 		return
@@ -41,19 +41,28 @@ func CreatePost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid post content length", http.StatusBadRequest)
 		return
 	}
-	
+
 	if title != "" && !utils.ValidPostTitle(title) {
 		http.Error(w, "Invalid title length", http.StatusBadRequest)
 		return
 	}
 
 	privacyStr := r.FormValue("privacy")
-	privacy, _ := strconv.Atoi(privacyStr) 
+	privacy, _ := strconv.Atoi(privacyStr)
 
-	allowedUsersStr := r.FormValue("allowed_users") 
+	allowedUsersStr := r.FormValue("allowed_users")
 	var allowedUsers []string
 	if allowedUsersStr != "" {
 		allowedUsers = strings.Split(allowedUsersStr, ",")
+	}
+
+	groupIDStr := r.FormValue("group_id")
+	var groupID *int
+	if groupIDStr != "" {
+		id, err := strconv.Atoi(groupIDStr)
+		if err == nil {
+			groupID = &id
+		}
 	}
 
 	var imagePath string
@@ -72,8 +81,6 @@ func CreatePost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		
-		
 		uploadDir := os.Getenv("UPLOAD_DIR")
 		if uploadDir == "" {
 			uploadDir = "../../uploads"
@@ -83,7 +90,7 @@ func CreatePost(w http.ResponseWriter, r *http.Request) {
 		}
 
 		filename := fmt.Sprintf("%d_%s", time.Now().Unix(), handler.Filename)
-		imagePath = "uploads/" + filename 
+		imagePath = "uploads/" + filename
 		fullPath := uploadDir + "/" + filename
 
 		f, err := os.Create(fullPath)
@@ -95,7 +102,7 @@ func CreatePost(w http.ResponseWriter, r *http.Request) {
 		io.Copy(f, file)
 	}
 
-	ID, err := repository.AddNewPost(userID, title, content, imagePath, privacy, allowedUsers)
+	ID, err := repository.AddNewPost(userID, title, content, imagePath, privacy, allowedUsers, groupID)
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
@@ -157,7 +164,7 @@ func GetPosts(w http.ResponseWriter, r *http.Request) {
 	cursorStr := r.URL.Query().Get("cursor")
 	limitStr := r.URL.Query().Get("limit")
 
-	cursor, _ := strconv.Atoi(cursorStr) 
+	cursor, _ := strconv.Atoi(cursorStr)
 
 	limit, _ := strconv.Atoi(limitStr)
 	if limit < 1 {
@@ -172,7 +179,7 @@ func GetPosts(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if posts == nil {
-		posts = []models.Posts{} 
+		posts = []models.Posts{}
 	}
 	if err := json.NewEncoder(w).Encode(posts); err != nil {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -221,7 +228,7 @@ func GetPostsByUser(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	if posts == nil {
-		posts = []models.Posts{} 
+		posts = []models.Posts{}
 	}
 	if err := json.NewEncoder(w).Encode(posts); err != nil {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -291,7 +298,7 @@ func Reaction(w http.ResponseWriter, r *http.Request) {
 
 func SubmitComment(w http.ResponseWriter, r *http.Request) {
 	pathParts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	
+
 	if len(pathParts) < 3 || pathParts[2] != "comments" {
 		http.Error(w, "Invalid route", http.StatusNotFound)
 		return
@@ -311,8 +318,7 @@ func SubmitComment(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		
-		err := r.ParseMultipartForm(10 << 20) 
+		err := r.ParseMultipartForm(10 << 20)
 		var content string
 		var imagePath string
 
@@ -345,10 +351,7 @@ func SubmitComment(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		} else {
-			
-			
-			
-			
+
 			if strings.Contains(r.Header.Get("Content-Type"), "application/json") {
 				var input struct {
 					Content string `json:"content"`
